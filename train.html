@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>電車に乗ろう</title>
+<style>
+  :root {
+    --bg: #f0f6fe;
+    --card: #ffffff;
+    --border: #bdd4f0;
+    --text: #1a2a3a;
+    --sub: #4a6a8a;
+    --accent: #2e86de;
+    --accent2: #e8913a;
+    --train: #1565c0;
+    --station-bg: #e3f0ff;
+    --mystation: #e8913a;
+    --correct: #4caf50;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; min-height: 100%;
+    font-family: 'BIZ UDPGothic', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .wrap {
+    max-width: 600px; margin: 0 auto;
+    padding: 14px 12px 40px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+
+  /* ヘッダー */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 4px;
+  }
+  .header-title { font-size: 18px; font-weight: bold; color: var(--text); }
+  .wallet-badge {
+    background: var(--card); border: 2px solid var(--border);
+    border-radius: 20px; padding: 6px 14px;
+    font-size: 15px; font-weight: bold; color: var(--accent);
+  }
+
+  /* フェーズ表示 */
+  .phase-bar {
+    display: flex; gap: 6px; align-items: center;
+    font-size: 13px; font-weight: bold; color: var(--sub);
+  }
+  .phase-chip {
+    background: var(--accent); color: white;
+    border-radius: 12px; padding: 3px 12px; font-size: 13px;
+  }
+
+  /* カード共通 */
+  .card {
+    background: var(--card);
+    border: 2px solid var(--border); border-radius: 18px;
+    padding: 14px 16px;
+  }
+  .card-label {
+    font-size: 13px; font-weight: bold; color: var(--sub);
+    margin-bottom: 10px;
+  }
+
+  /* ===== 路線図 ===== */
+  .line-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 4px 12px;
+  }
+  .line-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-width: max-content;
+    padding: 30px 16px 8px;
+  }
+  /* 路線の横棒 */
+  .track {
+    position: absolute;
+    top: 50%; left: 0; right: 0;
+    height: 6px; margin-top: -30px;
+    background: linear-gradient(to right, #1565c0, #1976d2);
+    border-radius: 3px;
+    z-index: 0;
+  }
+  .station-wrap {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 0;
+    position: relative; z-index: 1;
+    cursor: default;
+  }
+  .station-name-above {
+    font-size: 12px; font-weight: bold;
+    color: var(--sub); white-space: nowrap;
+    margin-bottom: 4px; text-align: center;
+    min-height: 18px;
+  }
+  .station-dot {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 3px solid var(--train);
+    background: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: bold;
+    transition: all 0.2s;
+  }
+  .station-dot.mystation {
+    background: var(--mystation);
+    border-color: var(--mystation);
+    width: 28px; height: 28px;
+    box-shadow: 0 0 0 4px rgba(232,145,58,0.3);
+  }
+  .station-dot.selectable {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .station-dot.selectable:hover,
+  .station-dot.selectable:active {
+    transform: scale(1.3);
+    border-color: var(--accent2);
+    background: #fff3e0;
+  }
+  .station-dot.chosen {
+    background: var(--accent2);
+    border-color: var(--accent2);
+    transform: scale(1.25);
+    box-shadow: 0 0 0 4px rgba(232,145,58,0.4);
+  }
+  .station-name-below {
+    font-size: 11px; color: var(--sub);
+    white-space: nowrap; margin-top: 4px;
+    text-align: center; min-height: 16px;
+  }
+  /* 駅間スペーサー */
+  .track-seg {
+    width: 44px; height: 6px;
+    background: transparent;
+    position: relative; z-index: 0;
+    flex-shrink: 0;
+  }
+  /* 方向ラベル */
+  .direction-labels {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: var(--sub);
+    padding: 0 4px; margin-top: 2px;
+  }
+
+  /* ===== 料金表 ===== */
+  .fare-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .fare-table {
+    border-collapse: collapse;
+    min-width: 100%;
+    font-size: 14px;
+  }
+  .fare-table th, .fare-table td {
+    border: 1px solid var(--border);
+    padding: 8px 12px; text-align: center;
+    white-space: nowrap;
+  }
+  .fare-table th { background: var(--station-bg); font-weight: bold; color: var(--sub); }
+  .fare-table .fare-cell { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.15s; }
+  .fare-table .fare-cell:hover  { background: #e3f0ff; }
+  .fare-table .fare-cell.chosen { background: #fff3e0; font-weight: bold; color: var(--accent2); }
+  .fare-table .fare-cell.correct { background: #e8f5e9; color: var(--correct); font-weight: bold; }
+
+  /* ===== 行き先確認 ===== */
+  .dest-confirm {
+    display: flex; align-items: center; gap: 10px;
+    background: #e3f0ff; border-radius: 12px; padding: 10px 14px;
+    font-size: 15px; font-weight: bold; color: var(--text);
+  }
+  .dest-confirm .arrow { color: var(--accent); font-size: 18px; }
+
+  /* ===== 財布 ===== */
+  .wallet-grid {
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .denom-row {
+    display: flex; align-items: center; gap: 5px;
+    flex-wrap: nowrap; padding: 4px 0;
+    border-bottom: 1px solid #e8f0f8;
+    min-height: 58px;
+  }
+  .denom-row:last-child { border-bottom: none; }
+  .money-btn {
+    background: none; border: 3px solid transparent; border-radius: 50%;
+    padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    position: relative; flex-shrink: 0;
+    transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .money-btn.is-note { border-radius: 8px; }
+  .money-btn:active  { transform: scale(0.88); }
+  .money-btn.selected {
+    border-color: #1976D2;
+    transform: translateY(-8px) scale(1.12);
+    box-shadow: 0 6px 16px rgba(25,118,210,0.5);
+  }
+  @keyframes flyPay {
+    0%   { transform: scale(1) translateY(0); opacity: 1; }
+    100% { transform: scale(0.3) translateY(-80px); opacity: 0; }
+  }
+  .money-btn.paying { animation: flyPay 0.4s ease forwards; }
+  @keyframes flyReturn {
+    0%   { transform: scale(0.2) translateY(60px); opacity: 0; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+  }
+  .money-btn.returning { animation: flyReturn 0.45s cubic-bezier(.22,1,.36,1) both; }
+
+  /* ===== ボタン ===== */
+  .btn-row { display: flex; gap: 10px; }
+  .big-btn {
+    flex: 1; padding: 13px; border: none; border-radius: 22px;
+    font-family: inherit; font-size: 16px; font-weight: bold;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s;
+  }
+  .big-btn:active { transform: scale(0.93); }
+  .big-btn.primary { background: var(--accent); color: white; }
+  .big-btn.secondary { background: #dce8f5; color: var(--sub); }
+
+  /* ===== ポップアップ ===== */
+  #popup {
+    position: fixed; inset: 0;
+    background: rgba(10,30,60,0.5);
+    display: none; align-items: center; justify-content: center;
+    z-index: 500;
+  }
+  #popup.show { display: flex; }
+  #popup-inner {
+    background: white; border-radius: 24px; padding: 26px 30px;
+    text-align: center; box-shadow: 0 8px 40px rgba(0,0,0,0.25);
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    max-width: 88vw;
+    animation: popIn 0.3s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  @keyframes popIn { from{transform:scale(0.5);opacity:0} to{transform:scale(1);opacity:1} }
+  #popup-title  { font-size: 22px; font-weight: bold; }
+  #popup-body   { font-size: 17px; color: var(--text); }
+  #popup-btn {
+    padding: 12px 40px; background: var(--correct); color: white;
+    border: none; border-radius: 22px;
+    font-family: inherit; font-size: 17px; font-weight: bold; cursor: pointer;
+  }
+
+  /* トースト */
+  #toast {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%,-50%) scale(0.6);
+    background: rgba(255,200,100,0.97);
+    color: #3d2c00; font-size: 24px; font-weight: bold;
+    padding: 16px 32px; border-radius: 20px;
+    pointer-events: none; opacity: 0; z-index: 300;
+    transition: opacity 0.2s, transform 0.2s; white-space: nowrap;
+    box-shadow: 0 4px 20px rgba(180,120,0,0.3);
+  }
+  #toast.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+
+  /* 運賃確認エリア */
+  .fare-selected-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #fff3e0; border: 2px solid var(--accent2);
+    border-radius: 12px; padding: 10px 14px; margin-top: 8px;
+  }
+  .fare-selected-bar .fare-val { font-size: 22px; font-weight: bold; color: var(--accent2); }
+  .fare-selected-bar .fare-hint { font-size: 12px; color: var(--sub); }
+  .fare-selected-bar.hidden { display: none; }
+
+  /* 残金バー */
+  .balance-bar {
+    background: #e3f0ff; border-radius: 10px; padding: 8px 14px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; font-weight: bold; color: var(--sub);
+  }
+  .balance-bar .balance-val { font-size: 20px; color: var(--accent); }
+
+  /* ステップ表示 */
+  .steps-row {
+    display: flex; gap: 6px;
+  }
+  .step-pill {
+    padding: 4px 12px; border-radius: 16px; font-size: 12px; font-weight: bold;
+    background: #dce8f5; color: var(--sub);
+  }
+  .step-pill.active { background: var(--accent); color: white; }
+  .step-pill.done   { background: var(--correct); color: white; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ヘッダー -->
+  <div class="header">
+    <div class="header-title">🚃 電車に乗ろう</div>
+    <div class="wallet-badge" id="wallet-badge">0円</div>
+  </div>
+
+  <!-- ステップ -->
+  <div class="steps-row" id="steps-row">
+    <div class="step-pill active" id="step1-pill">①行き先を選ぶ</div>
+    <div class="step-pill" id="step2-pill">②運賃を探す</div>
+    <div class="step-pill" id="step3-pill">③お金を払う</div>
+  </div>
+
+  <!-- STEP1: 路線図・行き先選択 -->
+  <div class="card" id="step1-card">
+    <div class="card-label">🗺️ どの駅に行く？ タップして選ぼう</div>
+    <div class="line-wrap">
+      <div class="line-container" id="line-container">
+        <div class="track"></div>
+        <!-- JSで生成 -->
+      </div>
+    </div>
+    <div class="direction-labels">
+      <span>⬅ くだり</span>
+      <span>のぼり ➡</span>
+    </div>
+    <div class="dest-confirm hidden" id="dest-confirm">
+      <span>🏠 A駅（みさき駅）</span>
+      <span class="arrow">▶</span>
+      <span id="dest-name-display">？駅</span>
+    </div>
+    <div style="margin-top:10px;">
+      <button class="big-btn primary" id="btn-decide-dest" disabled>この駅に決める</button>
+    </div>
+  </div>
+
+  <!-- STEP2: 料金表 -->
+  <div class="card" id="step2-card" style="display:none">
+    <div class="card-label">💴 料金表を見て、<span id="fare-target-hint">みさき駅から？駅</span>の運賃を探そう</div>
+    <div class="fare-table-wrap">
+      <table class="fare-table" id="fare-table"></table>
+    </div>
+    <div class="fare-selected-bar hidden" id="fare-selected-bar">
+      <div>
+        <div class="fare-hint">えらんだ運賃</div>
+        <div class="fare-val" id="fare-selected-val">0円</div>
+      </div>
+      <button class="big-btn primary" id="btn-confirm-fare" style="flex:0 0 auto; padding:10px 20px; font-size:14px;">これで払う</button>
+    </div>
+  </div>
+
+  <!-- STEP3: お金を払う -->
+  <div class="card" id="step3-card" style="display:none">
+    <div class="card-label">💳 <span id="pay-label-text">0円</span>を払おう　さいふからえらんでね</div>
+    <div class="balance-bar" style="margin-bottom:8px">
+      <span>いまの残金</span>
+      <span class="balance-val" id="balance-now">0円</span>
+    </div>
+    <div class="wallet-grid" id="wallet-area"></div>
+    <div style="margin-top:10px;" class="btn-row">
+      <button class="big-btn primary" id="btn-pay">払う</button>
+      <button class="big-btn secondary" id="btn-pay-cancel">やりなおし</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ポップアップ -->
+<div id="popup">
+  <div id="popup-inner">
+    <div id="popup-title">🎉 乗れたよ！</div>
+    <div id="popup-body"></div>
+    <button id="popup-btn">つぎへ</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ===== データ =====
+const STATIONS = [
+  { id:'B', name:'えのき駅',  dir:'down', distFromA:4 },
+  { id:'C', name:'かわせ駅',  dir:'down', distFromA:3 },
+  { id:'D', name:'もみじ駅',  dir:'down', distFromA:2 },
+  { id:'A', name:'みさき駅',  dir:'my',   distFromA:0 },
+  { id:'E', name:'ひのき駅',  dir:'up',   distFromA:1 },
+  { id:'F', name:'つばめ駅',  dir:'up',   distFromA:2 },
+  { id:'G', name:'あさひ駅',  dir:'up',   distFromA:3 },
+  { id:'H', name:'かすみ駅',  dir:'up',   distFromA:4 },
+];
+// 運賃テーブル（A駅から各駅）
+const FARES_FROM_A = { B:280, C:220, D:160, E:140, F:190, G:250, H:310 };
+
+const COIN_SIZE = 50, NOTE_W = 80, NOTE_H = 46;
+let uidCounter = 0;
+
+// SVG
+function coinSVG(val, size) {
+  const C = {
+    1:   {bg:'#b2b2b2',inner:'#d4d4d4',rim:'#444',   text:'1',  hole:false},
+    5:   {bg:'#c8a84b',inner:'#e0c060',rim:'#5a3a00',text:'5',  hole:true },
+    10:  {bg:'#b87333',inner:'#d4946a',rim:'#4a1800',text:'10', hole:false},
+    50:  {bg:'#b0b0b0',inner:'#d0d0d0',rim:'#333',   text:'50', hole:true },
+    100: {bg:'#a8a8a8',inner:'#c8c8c8',rim:'#2a2a2a',text:'100',hole:false},
+    500: {bg:'#a0a8b0',inner:'#c0c8d0',rim:'#1a3060',text:'500',hole:false},
+  };
+  const c=C[val],r=size/2,holeR=size*0.11;
+  const ts=val>=100?size*0.26:val>=10?size*0.30:size*0.36;
+  const textY=c.hole?r*0.52+ts*0.38:r+ts*0.38;
+  const hole=c.hole?`<circle cx="${r}" cy="${r}" r="${holeR}" fill="#f0f6fe" stroke="${c.rim}" stroke-width="1.2"/>`:'';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="${r}" cy="${r}" r="${r-1}" fill="${c.rim}"/>
+  <circle cx="${r}" cy="${r}" r="${r-3}" fill="${c.bg}"/>
+  <circle cx="${r}" cy="${r}" r="${r-5}" fill="${c.inner}" opacity="0.5"/>
+  ${hole}
+  <text x="${r}" y="${textY}" text-anchor="middle" font-size="${ts}" font-weight="900"
+    fill="${c.rim}" font-family="BIZ UDPGothic,sans-serif">${c.text}</text>
+</svg>`;
+}
+function noteSVG(w,h,val){
+  const c={bg:'#ede0c4',border:'#7a5010',inner:'#f8f0dc'};
+  const ts=h*0.33;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+  <rect x="1" y="1" width="${w-2}" height="${h-2}" rx="5" fill="${c.border}"/>
+  <rect x="3" y="3" width="${w-6}" height="${h-6}" rx="4" fill="${c.bg}"/>
+  <rect x="6" y="6" width="${w-12}" height="${h-12}" rx="3" fill="${c.inner}" opacity="0.55"/>
+  <text x="${w*0.5}" y="${h*0.63}" text-anchor="middle" font-size="${ts}" font-weight="900"
+    fill="${c.border}" font-family="BIZ UDPGothic,sans-serif">${val}</text>
+</svg>`;
+}
+
+// ===== State =====
+let state = JSON.parse(localStorage.getItem('odekakeState') || '{}');
+if (!state.wallet) { alert('最初のページから始めてください'); location.href='index.html'; }
+
+let wallet = { ...state.wallet };
+let selectedDest = null;
+let selectedFare = null;
+let selectedCoins = [];
+let busy = false;
+let trainPhase = 'go'; // 'go' or 'return'
+
+function walletSum() {
+  return Object.entries(wallet).reduce((s,[v,c])=>s+Number(v)*c,0);
+}
+function saveWallet() {
+  state.wallet = { ...wallet };
+  localStorage.setItem('odekakeState', JSON.stringify(state));
+}
+function updateWalletBadge() {
+  document.getElementById('wallet-badge').textContent = walletSum().toLocaleString() + '円';
+  document.getElementById('balance-now').textContent = walletSum().toLocaleString() + '円';
+}
+
+// ===== 路線図 =====
+function buildLineMap() {
+  const container = document.getElementById('line-container');
+  // trackは既にHTML内にある
+  STATIONS.forEach((st, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'station-wrap';
+
+    const nameAbove = document.createElement('div');
+    nameAbove.className = 'station-name-above';
+    if (st.dir === 'my') {
+      nameAbove.innerHTML = `<span style="color:var(--mystation);font-weight:bold;">★ じぶんの駅</span>`;
+    } else {
+      nameAbove.textContent = st.id + '駅';
+    }
+
+    const dot = document.createElement('div');
+    dot.className = 'station-dot' + (st.dir === 'my' ? ' mystation' : ' selectable');
+    dot.dataset.stid = st.id;
+    if (st.dir === 'my') {
+      dot.textContent = '★';
+      dot.style.color = 'white';
+      dot.style.fontSize = '13px';
+    }
+    if (st.dir !== 'my') {
+      dot.addEventListener('pointerdown', e => { e.preventDefault(); selectDest(st); });
+    }
+
+    const nameBelow = document.createElement('div');
+    nameBelow.className = 'station-name-below';
+    nameBelow.textContent = st.name;
+
+    wrap.appendChild(nameAbove);
+    wrap.appendChild(dot);
+    wrap.appendChild(nameBelow);
+    container.appendChild(wrap);
+
+    if (i < STATIONS.length - 1) {
+      const seg = document.createElement('div');
+      seg.className = 'track-seg';
+      container.appendChild(seg);
+    }
+  });
+}
+
+function selectDest(st) {
+  selectedDest = st;
+  // ドット更新
+  document.querySelectorAll('.station-dot.selectable').forEach(d => {
+    d.classList.toggle('chosen', d.dataset.stid === st.id);
+  });
+  // 確認表示
+  const conf = document.getElementById('dest-confirm');
+  conf.classList.remove('hidden');
+  document.getElementById('dest-name-display').textContent = st.name;
+  document.getElementById('btn-decide-dest').disabled = false;
+}
+
+// ===== 料金表 =====
+function buildFareTable() {
+  const tbl = document.getElementById('fare-table');
+  tbl.innerHTML = '';
+  const destinations = STATIONS.filter(s => s.dir !== 'my');
+
+  // ヘッダー行
+  const htr = document.createElement('tr');
+  const th0 = document.createElement('th');
+  th0.textContent = '出発駅 → 目的地';
+  htr.appendChild(th0);
+  destinations.forEach(st => {
+    const th = document.createElement('th');
+    th.textContent = st.name;
+    htr.appendChild(th);
+  });
+  tbl.appendChild(htr);
+
+  // データ行（みさき駅からのみ）
+  const tr = document.createElement('tr');
+  const td0 = document.createElement('td');
+  td0.innerHTML = '<strong>みさき駅から</strong>';
+  tr.appendChild(td0);
+  destinations.forEach(st => {
+    const fare = FARES_FROM_A[st.id];
+    const td = document.createElement('td');
+    td.className = 'fare-cell';
+    td.textContent = fare + '円';
+    td.dataset.fare = fare;
+    td.dataset.stid = st.id;
+    // 目的地の駅をハイライト
+    if (st.id === selectedDest?.id) {
+      td.style.background = '#fffde7';
+      td.style.fontWeight = 'bold';
+    }
+    td.addEventListener('pointerdown', e => { e.preventDefault(); selectFare(fare, td); });
+    tr.appendChild(td);
+  });
+  tbl.appendChild(tr);
+
+  // ヒントテキスト
+  document.getElementById('fare-target-hint').textContent =
+    `みさき駅から${selectedDest?.name || '？駅'}`;
+}
+
+function selectFare(fare, td) {
+  document.querySelectorAll('.fare-cell').forEach(c => c.classList.remove('chosen'));
+  td.classList.add('chosen');
+  selectedFare = fare;
+  const bar = document.getElementById('fare-selected-bar');
+  bar.classList.remove('hidden');
+  document.getElementById('fare-selected-val').textContent = fare + '円';
+}
+
+// ===== 財布レンダリング =====
+const DENOMS = [
+  {val:1000,type:'note'},{val:500,type:'coin'},{val:100,type:'coin'},
+  {val:50,type:'coin'},{val:10,type:'coin'},{val:5,type:'coin'},{val:1,type:'coin'},
+];
+
+function renderWallet(returnCoins) {
+  const area = document.getElementById('wallet-area');
+  area.innerHTML = '';
+  const active = DENOMS.filter(d => (wallet[d.val]||0) > 0);
+  active.forEach((d, ri) => {
+    const count = wallet[d.val];
+    const row = document.createElement('div');
+    row.className = 'denom-row';
+    const isNote = d.type === 'note';
+    for (let i = 0; i < count; i++) {
+      const uid = ++uidCounter;
+      const btn = document.createElement('button');
+      btn.className = 'money-btn' + (isNote ? ' is-note' : '');
+      btn.dataset.uid = uid; btn.dataset.val = d.val;
+      if (isNote) {
+        btn.style.cssText = `width:${NOTE_W}px;height:${NOTE_H}px`;
+        btn.innerHTML = noteSVG(NOTE_W, NOTE_H, d.val);
+      } else {
+        btn.style.cssText = `width:${COIN_SIZE}px;height:${COIN_SIZE}px`;
+        btn.innerHTML = coinSVG(d.val, COIN_SIZE);
+      }
+      if (returnCoins) {
+        const ri2 = returnCoins.find(r => r.val === d.val);
+        if (ri2 && i >= ri2.existCount) {
+          btn.style.animationDelay = ((i - ri2.existCount) * 80) + 'ms';
+          btn.classList.add('returning');
+        }
+      }
+      btn.addEventListener('pointerdown', e => { e.preventDefault(); toggleCoin(d.val, uid, btn); });
+      row.appendChild(btn);
+    }
+    area.appendChild(row);
+  });
+  updateWalletBadge();
+}
+
+function toggleCoin(val, uid, btn) {
+  if (busy) return;
+  const idx = selectedCoins.findIndex(s => s.uid === uid);
+  if (idx >= 0) { selectedCoins.splice(idx, 1); btn.classList.remove('selected'); }
+  else          { selectedCoins.push({val, uid, btn}); btn.classList.add('selected'); }
+}
+function clearSelection() {
+  selectedCoins.forEach(s => s.btn.classList.remove('selected'));
+  selectedCoins = [];
+}
+
+// ===== 支払い =====
+function doPayTrain() {
+  if (busy || !selectedFare) return;
+  const total = selectedCoins.reduce((s,x)=>s+x.val, 0);
+  if (total < selectedFare) { showToast('たりないよ', 1400); return; }
+
+  const correctFare = FARES_FROM_A[selectedDest.id];
+  if (selectedFare !== correctFare) {
+    showToast('その運賃はちがうよ！', 1800);
+    return;
+  }
+
+  busy = true;
+  const change = total - selectedFare;
+  const promises = selectedCoins.map((s,i) => new Promise(res => {
+    setTimeout(() => {
+      s.btn.classList.remove('selected');
+      s.btn.classList.add('paying');
+      setTimeout(res, 400);
+    }, i * 50);
+  }));
+  Promise.all(promises).then(() => {
+    selectedCoins.forEach(s => { wallet[s.val] = Math.max(0,(wallet[s.val]||0)-1); });
+    selectedCoins = [];
+    // おつり
+    if (change > 0) {
+      const returnCoins = [];
+      let rest = change;
+      const dv = [500,100,50,10,5,1];
+      for (const v of dv) {
+        const n = Math.floor(rest/v);
+        if (n > 0) {
+          returnCoins.push({val:v, existCount:wallet[v]||0, count:n});
+          wallet[v] = (wallet[v]||0) + n;
+          rest -= v*n;
+        }
+      }
+      busy = false;
+      saveWallet();
+      renderWallet(returnCoins);
+      setTimeout(() => showSuccessPopup(change), returnCoins.length*80+400);
+    } else {
+      busy = false;
+      saveWallet();
+      renderWallet(null);
+      showSuccessPopup(0);
+    }
+  });
+}
+
+function showSuccessPopup(change) {
+  const isReturn = trainPhase === 'return';
+  document.getElementById('popup-title').textContent = isReturn ? '🏠 帰れたよ！' : '🚃 乗れたよ！';
+  let body = `<strong>${selectedDest.name}</strong>まで ${selectedFare}円<br>`;
+  if (change > 0) body += `おつり：${change}円`;
+  document.getElementById('popup-body').innerHTML = body;
+  document.getElementById('popup-btn').textContent = isReturn ? 'けっかを見る' : 'お買い物へ';
+  document.getElementById('popup').classList.add('show');
+}
+
+document.getElementById('popup-btn').addEventListener('click', () => {
+  document.getElementById('popup').classList.remove('show');
+  const isReturn = trainPhase === 'return';
+  if (isReturn) {
+    // ログに帰り電車を記録
+    state.log.push({ type:'train_return', fare: selectedFare, dest:'みさき駅' });
+    state.wallet = { ...wallet };
+    localStorage.setItem('odekakeState', JSON.stringify(state));
+    location.href = 'result.html';
+  } else {
+    state.log.push({ type:'train_go', fare: selectedFare, dest: selectedDest.name });
+    state.destName = selectedDest.name;
+    state.wallet = { ...wallet };
+    localStorage.setItem('odekakeState', JSON.stringify(state));
+    location.href = 'shop.html';
+  }
+});
+
+// ===== ステップ管理 =====
+function goStep(n) {
+  document.getElementById('step1-pill').className = 'step-pill' + (n===1?' active':n>1?' done':'');
+  document.getElementById('step2-pill').className = 'step-pill' + (n===2?' active':n>2?' done':'');
+  document.getElementById('step3-pill').className = 'step-pill' + (n===3?' active':'');
+  document.getElementById('step1-card').style.display = n===1 ? '' : 'none';
+  document.getElementById('step2-card').style.display = n===2 ? '' : 'none';
+  document.getElementById('step3-card').style.display = n===3 ? '' : 'none';
+}
+
+// ===== 帰りモード =====
+function setupReturnMode() {
+  trainPhase = 'return';
+  document.querySelector('.header-title').textContent = '🚃 帰りの電車';
+  // 行き先はみさき駅固定
+  selectedDest = { id:'A', name:'みさき駅' };
+  // ステップ1をスキップして料金表へ
+  goStep(2);
+  buildFareTable();
+  // ヒント変更（帰りは目的地→みさき）
+  document.getElementById('fare-target-hint').textContent =
+    `${state.destName || '目的地'}からみさき駅`;
+}
+
+// ===== イベント =====
+document.getElementById('btn-decide-dest').addEventListener('click', () => {
+  if (!selectedDest) return;
+  goStep(2);
+  buildFareTable();
+});
+document.getElementById('btn-confirm-fare').addEventListener('click', () => {
+  if (!selectedFare) return;
+  document.getElementById('pay-label-text').textContent = selectedFare + '円';
+  goStep(3);
+  renderWallet(null);
+});
+document.getElementById('btn-pay').addEventListener('click', doPayTrain);
+document.getElementById('btn-pay-cancel').addEventListener('click', () => { clearSelection(); });
+
+// ===== トースト =====
+function showToast(msg, dur, cb) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => { el.classList.remove('show'); if(cb) setTimeout(cb,200); }, dur);
+}
+
+// ===== 初期化 =====
+document.addEventListener('DOMContentLoaded', () => {
+  wallet = { ...state.wallet };
+  updateWalletBadge();
+
+  // 帰りモードチェック
+  if (state.phase === 'return') {
+    setupReturnMode();
+  } else {
+    buildLineMap();
+    goStep(1);
+  }
+});
+</script>
+</body>
+</html>

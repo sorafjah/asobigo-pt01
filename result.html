@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>おでかけのまとめ</title>
+<style>
+  :root {
+    --bg: #fdf6e3;
+    --card: #ffffff;
+    --border: #e8d5a3;
+    --text: #3d2c00;
+    --sub: #7a5f28;
+    --accent: #e8913a;
+    --correct: #4caf50;
+    --sky: #4a9eda;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; min-height: 100%;
+    font-family: 'BIZ UDPGothic', sans-serif;
+    background: var(--bg); color: var(--text);
+    touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+  }
+  .wrap {
+    max-width: 560px; margin: 0 auto;
+    padding: 20px 14px 60px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+
+  /* タイトル */
+  .result-title {
+    text-align: center; padding: 10px 0;
+  }
+  .result-emoji { font-size: 52px; animation: bounceIn 0.5s cubic-bezier(.34,1.56,.64,1) both; }
+  @keyframes bounceIn { from{transform:scale(0.3);opacity:0} to{transform:scale(1);opacity:1} }
+  .result-main { font-size: 26px; font-weight: bold; margin-top: 8px; }
+  .result-sub  { font-size: 14px; color: var(--sub); margin-top: 4px; }
+
+  /* カード */
+  .card {
+    background: var(--card);
+    border: 2px solid var(--border); border-radius: 18px;
+    padding: 14px 16px;
+  }
+  .card-label { font-size: 13px; font-weight: bold; color: var(--sub); margin-bottom: 10px; }
+
+  /* 残金 */
+  .balance-big {
+    text-align: center; padding: 16px;
+    background: linear-gradient(135deg, #fff8e7, #ffecd0);
+    border: 3px solid var(--accent); border-radius: 18px;
+  }
+  .balance-big .lbl  { font-size: 14px; color: var(--sub); }
+  .balance-big .val  { font-size: 44px; font-weight: bold; color: var(--accent); margin: 4px 0; }
+  .balance-big .sub  { font-size: 13px; color: var(--sub); }
+
+  /* 予算バー */
+  .budget-compare {
+    display: flex; flex-direction: column; gap: 6px; margin-top: 10px;
+  }
+  .bar-row { display: flex; align-items: center; gap: 8px; }
+  .bar-label { font-size: 12px; font-weight: bold; color: var(--sub); min-width: 60px; }
+  .bar-track {
+    flex: 1; height: 16px; background: #f0e8d8;
+    border-radius: 8px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 8px;
+    transition: width 0.8s cubic-bezier(.22,1,.36,1);
+  }
+  .bar-fill.used    { background: var(--accent); }
+  .bar-fill.remain  { background: var(--correct); }
+  .bar-amount { font-size: 13px; font-weight: bold; color: var(--text); min-width: 56px; text-align: right; }
+
+  /* ログ */
+  .log-list { display: flex; flex-direction: column; gap: 8px; }
+  .log-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 12px; border-radius: 12px;
+    background: #fafaf6; border: 1px solid var(--border);
+  }
+  .log-icon { font-size: 22px; flex-shrink: 0; }
+  .log-body { flex: 1; }
+  .log-title { font-size: 14px; font-weight: bold; color: var(--text); }
+  .log-detail { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .log-amount {
+    font-size: 15px; font-weight: bold; flex-shrink: 0;
+    align-self: center;
+  }
+  .log-amount.spent  { color: var(--accent); }
+  .log-amount.free   { color: var(--sub); }
+
+  /* コメントカード */
+  .comment-card {
+    text-align: center; padding: 18px 16px;
+    border-radius: 18px;
+    border: 2px solid var(--border);
+  }
+  .comment-emoji { font-size: 36px; }
+  .comment-text  { font-size: 16px; font-weight: bold; margin-top: 8px; line-height: 1.6; }
+
+  /* もう一度ボタン */
+  .again-btn {
+    width: 100%; padding: 15px; border: none; border-radius: 26px;
+    background: var(--accent); color: white;
+    font-family: inherit; font-size: 18px; font-weight: bold;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 4px 18px rgba(232,145,58,0.4);
+    transition: transform 0.12s;
+  }
+  .again-btn:active { transform: scale(0.95); }
+
+  /* アニメーション */
+  .log-item { animation: fadeSlide 0.4s both; }
+  @keyframes fadeSlide { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="result-title">
+    <div class="result-emoji" id="result-emoji">🎒</div>
+    <div class="result-main" id="result-main">おでかけおわり！</div>
+    <div class="result-sub"  id="result-sub">お金のまとめ</div>
+  </div>
+
+  <!-- 残金 -->
+  <div class="balance-big" id="balance-big">
+    <div class="lbl">おうちに帰ってきたときの残金</div>
+    <div class="val" id="result-balance">0円</div>
+    <div class="sub" id="result-balance-sub"></div>
+  </div>
+
+  <!-- 予算バー -->
+  <div class="card">
+    <div class="card-label">💰 予算の使い方</div>
+    <div class="budget-compare" id="budget-compare">
+      <div class="bar-row">
+        <div class="bar-label">つかった</div>
+        <div class="bar-track"><div class="bar-fill used" id="bar-used" style="width:0%"></div></div>
+        <div class="bar-amount" id="bar-used-val">0円</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">のこった</div>
+        <div class="bar-track"><div class="bar-fill remain" id="bar-remain" style="width:0%"></div></div>
+        <div class="bar-amount" id="bar-remain-val">0円</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 行動ログ -->
+  <div class="card">
+    <div class="card-label">📋 今日のきろく</div>
+    <div class="log-list" id="log-list"></div>
+  </div>
+
+  <!-- コメント -->
+  <div class="comment-card" id="comment-card">
+    <div class="comment-emoji" id="comment-emoji">💬</div>
+    <div class="comment-text"  id="comment-text">よくできました！</div>
+  </div>
+
+  <button class="again-btn" id="again-btn">🎒 もう一度おでかけする</button>
+
+</div>
+
+<script>
+function init() {
+  const state = JSON.parse(localStorage.getItem('odekakeState') || '{}');
+  if (!state.budget) { location.href = 'index.html'; return; }
+
+  const budget = state.budget;
+  const wallet = state.wallet || {};
+  const log    = state.log || [];
+  const diff   = state.diff || 'normal';
+
+  const remaining = Object.entries(wallet).reduce((s,[v,c])=>s+Number(v)*c, 0);
+  const spent = budget - remaining;
+
+  // 残金表示
+  document.getElementById('result-balance').textContent = remaining.toLocaleString() + '円';
+  document.getElementById('result-balance-sub').textContent = `予算 ${budget.toLocaleString()}円 のうち ${spent.toLocaleString()}円 使いました`;
+
+  // バー
+  const usedPct  = Math.min(100, budget > 0 ? spent / budget * 100 : 0);
+  const remainPct = 100 - usedPct;
+  setTimeout(() => {
+    document.getElementById('bar-used').style.width   = usedPct + '%';
+    document.getElementById('bar-remain').style.width = remainPct + '%';
+  }, 200);
+  document.getElementById('bar-used-val').textContent   = spent.toLocaleString() + '円';
+  document.getElementById('bar-remain-val').textContent = remaining.toLocaleString() + '円';
+
+  // ログ
+  const logList = document.getElementById('log-list');
+  const logItems = [];
+
+  // 難易度
+  const diffLabel = {easy:'かんたん🌱', normal:'ふつう🌟', hard:'むずかしい🔥'}[diff] || diff;
+  logItems.push({ icon:'⚙️', title:'難易度：' + diffLabel, detail:'', amount:'', cls:'free' });
+  logItems.push({ icon:'💴', title:'出発時の予算', detail:'', amount: budget.toLocaleString()+'円', cls:'free' });
+
+  log.forEach((entry, i) => {
+    let icon='', title='', detail='', amount='', cls='spent';
+    if (entry.type === 'train_go') {
+      icon='🚃'; title=`電車で出発　みさき駅 → ${entry.dest}`;
+      detail=''; amount = '-'+entry.fare+'円'; cls='spent';
+    } else if (entry.type === 'train_return') {
+      icon='🚃'; title=`帰りの電車　${state.destName||'目的地'} → みさき駅`;
+      detail=''; amount = '-'+entry.fare+'円'; cls='spent';
+    } else if (entry.type === 'bike_home') {
+      icon='🚲'; title='自転車で帰宅'; detail=''; amount='0円'; cls='free';
+    } else if (entry.type === 'shop') {
+      icon='🛍️';
+      title = entry.place + 'でお買い物';
+      detail = entry.items && entry.items.length > 0 ? entry.items.join('、') : '';
+      amount = entry.total > 0 ? '-'+entry.total+'円' : '0円';
+      cls = entry.total > 0 ? 'spent' : 'free';
+    } else if (entry.type === 'skip') {
+      icon='🚶'; title=entry.place + '：かわなかった'; detail=''; amount='0円'; cls='free';
+    }
+    logItems.push({icon, title, detail, amount, cls});
+  });
+
+  logItems.push({ icon:'💰', title:'帰宅後の残金', detail:'', amount: remaining.toLocaleString()+'円', cls:'free' });
+
+  logItems.forEach((item, i) => {
+    const el = document.createElement('div');
+    el.className = 'log-item';
+    el.style.animationDelay = (i * 80) + 'ms';
+    el.innerHTML = `
+      <div class="log-icon">${item.icon}</div>
+      <div class="log-body">
+        <div class="log-title">${item.title}</div>
+        ${item.detail ? `<div class="log-detail">${item.detail}</div>` : ''}
+      </div>
+      ${item.amount ? `<div class="log-amount ${item.cls}">${item.amount}</div>` : ''}
+    `;
+    logList.appendChild(el);
+  });
+
+  // コメント
+  const pct = budget > 0 ? remaining / budget : 0;
+  let emoji='', text='';
+  if (pct >= 0.8) {
+    emoji='😊'; text='すごい！お金をじょうずに\nつかえたね！';
+    document.querySelector('.comment-card').style.background = '#e8f5e9';
+  } else if (pct >= 0.4) {
+    emoji='😄'; text='よくできた！たのしいおでかけ\nだったね！';
+    document.querySelector('.comment-card').style.background = '#fff8e7';
+  } else if (pct >= 0.1) {
+    emoji='🤔'; text='いっぱいつかったね！\nつぎはどこでつかうか\nかんがえてみよう。';
+    document.querySelector('.comment-card').style.background = '#fff3e0';
+  } else {
+    emoji='😅'; text='おかねがほとんどなくなったね！\nつぎのおでかけの\nさんこうにしよう。';
+    document.querySelector('.comment-card').style.background = '#fce4ec';
+  }
+  document.getElementById('comment-emoji').textContent = emoji;
+  document.getElementById('comment-text').textContent  = text;
+  document.getElementById('result-emoji').textContent = emoji;
+}
+
+document.getElementById('again-btn').addEventListener('click', () => {
+  localStorage.removeItem('odekakeState');
+  location.href = 'index.html';
+});
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
